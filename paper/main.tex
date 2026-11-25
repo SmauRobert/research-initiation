@@ -1,0 +1,253 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+\usepackage{cite}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array,tabularx}
+\usepackage{url}
+\usepackage[hidelinks]{hyperref}
+\usepackage{xcolor}
+\def\BibTeX{{\rm B\kern-.05em{\sc i\kern-.025em b}\kern-.08em T\kern-.1667em\lower.7ex\hbox{E}\kern-.125emX}}
+
+\begin{document}
+
+\title{The Learn2Reg Challenge Series: A Short Introduction to\\Medical Image Registration Benchmarks, Methods and Results}
+
+\author{\IEEEauthorblockN{Student Name}
+\IEEEauthorblockA{Faculty of Computer Science, ``Alexandru Ioan Cuza'' University of Iasi\\
+Research Initiation, Master 1\\
+Email: your.email@example.com}}
+
+\maketitle
+
+\begin{abstract}
+Learn2Reg is a recurring MICCAI challenge series that benchmarks medical image registration algorithms across anatomies, modalities and annotation types. This short survey summarises the challenge from its first editions (2020--2021) to the most recent ones (LUMIR, ReMIND2Reg and PSMAReg). We describe the datasets and tasks, the evaluation metrics and the statistical ranking scheme, and the classical and deep-learning approaches used by participants. We then compare the published results of the 2021 teams (ConvexAdam, LapIRN, corrField, PDD-Net, NiftyReg and others) and of the later LUMIR and PSMAReg leaderboards. The recurring lessons are that (i) hybrid methods combining learned features with optimisation are the most robust, (ii) dataset size decides whether deep learning wins, (iii) label supervision biases benchmarks, and (iv) deformation regularity must be reported next to accuracy. We close with what can be reused in a downstream classification project. No results were reproduced; all numbers are taken from the cited publications and repositories.
+\end{abstract}
+
+\begin{IEEEkeywords}
+medical image registration, Learn2Reg, deep learning, benchmark, challenge
+\end{IEEEkeywords}
+
+%--------------------------------------------------------------------
+\section{Introduction}
+\textbf{Image registration} estimates a spatial transformation $\varphi$ that aligns a moving image $M$ to a fixed image $F$ so that corresponding anatomy coincides, $M\circ\varphi\approx F$. It underlies atlas-based segmentation, longitudinal follow-up of tumours, motion estimation in the lungs, image-guided surgery and multimodal fusion (e.g.\ MRI to ultrasound, PET to CT). Deformable registration is an ill-posed problem: a good solution must be accurate, smooth and (ideally) topology preserving, and ought to run fast enough for clinical use.
+
+\textbf{Learn2Reg} (L2R) is a multi-task registration challenge organised in conjunction with MICCAI by Hering, Hansen, Dalca, Heinrich and collaborators \cite{hering2022}. The 2020 and 2021 editions assembled six datasets covering brain, abdomen, lung, hippocampus and MR-to-ultrasound alignment, with the explicit goal of comparing learning-based and conventional methods on equal footing, on tasks of different difficulty, and with common metrics. Later editions replaced the oldest tasks with new benchmarks: NLST lung CT (2022--2024), ThoraxCBCT within the OncoReg spin-off (2023) \cite{heyer2025oncoreg}, ReMIND2Reg, COMULISglobe and LUMIR (2024) \cite{hansen2025l2r24}, LUMIR and ReMIND2Reg again in 2025, and PSMAReg in 2026.
+
+The goal of this paper is a compact orientation in the field: what the tasks are, how methods are scored, which ideas worked and which did not. The paper is organised as follows. Sec.~II describes the datasets, Sec.~III the tasks, Sec.~IV the approaches, Sec.~V the metrics and ranking, Sec.~VI the results, and Sec.~VII discusses lessons for our own project.
+
+%--------------------------------------------------------------------
+\section{Dataset Analysis}
+Table~\ref{tab:data} lists the datasets of the editions we could verify from primary sources (the overview papers and organiser repositories). Learn2Reg 2022, 2023 and 2025 are only partly covered because the challenge website was not machine-readable at the time of writing; those editions are described through the later papers that cite them.
+
+\begin{table*}[t]
+\caption{Learn2Reg datasets. All data are 3D volumes except COMULISglobe (2D microscopy). ``Ann.'' = annotations used for evaluation; Tr/Val/Te = train/validation/test cases. Figures are taken from \cite{hering2022,hansen2025l2r24,chen2025lumir} and the PSMAReg repository \cite{psmareg_repo}.}
+\label{tab:data}
+\centering
+\scriptsize
+\begin{tabularx}{\textwidth}{@{}l>{\raggedright}p{2.6cm}>{\raggedright}p{1.9cm}>{\raggedright}p{2.2cm}>{\raggedright}p{1.5cm}>{\raggedright}p{2.6cm}>{\raggedright}X>{\raggedright\arraybackslash}p{2.6cm}@{}}
+\toprule
+Year & Dataset & Modality & Anatomy & Setting & Size (Tr/Val/Te) & Ann. & Size/voxel \\
+\midrule
+2020-21 & CuRIOUS (EASY-RESECT) & MR (T1/FLAIR) $\rightarrow$ US & Brain, glioma & intra-patient & 22 / -- / 10 & 9--18 landmarks/case & $256^2{\times}288$, 0.5\,mm \\
+2020-21 & Hippocampus & MR T1 & Brain (hippocampus) & inter-patient & 263 / -- / 131 & 2 labels & $64^3$, 1\,mm \\
+2020-21 & Abdomen CT-CT & CT & Abdomen & inter-patient & 30 / -- / 20 & 13 organs & $192{\times}160{\times}256$, 2\,mm \\
+2021 & Abdomen MR-CT & MR T1 / CT & Abdomen (kidney, liver) & intra-patient & 8 / -- / 8 pairs & 4 (train) / 9 labels & $192{\times}160{\times}192$, 2\,mm \\
+2021 & OASIS & MR T1 & Brain & inter-patient & 416 / -- / 39 & 35 labels (FreeSurfer) & $160{\times}192{\times}224$, 1\,mm \\
+2020-21 & Lung CT & CT (insp./exp.) & Lung & intra-patient & 20 / -- / 10 & 100 landmarks/case (test) & $192^2{\times}208$ \\
+2022-24 & NLST & CT & Thorax (screening) & intra-patient & 110 / 22 / $>$200 (Phase 2: 1300 train) & landmarks, nodules & -- \\
+2024 & ReMIND2Reg & MR (ceT1,T2) $\rightarrow$ iUS & Brain tumour surgery & intra-patient & 99 / 4 / 10 & manual landmarks & US at 0.5\,mm \\
+2024-25 & LUMIR & MR T1 & Brain & inter-patient, unsup. & 3384 / 40--50 / 590 & 133-label SLANT maps, 32 landmarks & $160{\times}224{\times}192$, 1\,mm \\
+2024 & COMULISglobe SHG/BF & Microscopy (2D) & Breast/pancreas histology & multimodal & 156 / 10 / 40 & $\approx$25 landmarks & pixels \\
+2026 & PSMAReg & PSMA PET/CT & Whole body, prostate cancer & longitudinal & 378 patients (166 longitud.) / -- / 80 pairs$^{\ast}$ & organ labels, lesion masks & $192^2{\times}288$, $2.7{\times}2.7{\times}3.3$\,mm \\
+\bottomrule
+\end{tabularx}
+
+\smallskip
+\footnotesize $^{\ast}$Test: 80 patients from an independent cohort, evaluated in both directions (160 registrations).
+\end{table*}
+
+Three observations are relevant. First, \textbf{modalities and dimensionality}: nearly all tasks are 3D (MR, CT, PET/CT, ultrasound), with one 2D histology task in 2024. Second, \textbf{annotation type} varies by task: label maps (Dice, HD95), landmarks (TRE), or lesion masks (PSMAReg), and the training annotations are sometimes missing by design (LUMIR is unsupervised). Third, \textbf{size} differs by orders of magnitude, from 8 MR-CT pairs to 3\,384 brain scans, which turns out to be the main factor explaining which method families win (Sec.~VI).
+
+%--------------------------------------------------------------------
+\section{Medical Tasks}
+\subsection{Learn2Reg 2020--2021}
+\textbf{CuRIOUS} registers pre-operative MR to intra-operative ultrasound in glioma surgery, where brain shift invalidates the neuronavigation; it is multimodal and the training set is very small. \textbf{Hippocampus MR} (inter-patient) supports volumetry and atlas segmentation in psychiatric studies; the structure is small and the images are only $64^3$. \textbf{Abdomen CT-CT} aligns different patients' abdomens, a hard problem because of large organ deformation, sliding motion and low soft-tissue contrast. \textbf{Abdomen MR-CT} is the multimodal intra-patient version (kidney, liver, spleen, etc., from TCIA); here a metric must work across contrast mechanisms. \textbf{OASIS} is inter-subject brain registration for population studies and atlas building. \textbf{Lung CT} (inspiration to expiration) estimates respiratory motion, important in radiotherapy; large sliding displacements make it a classic landmark benchmark.
+
+In every task the participant outputs a dense displacement field (or a Docker container that produces one) and is scored on held-out pairs; the Dice/landmark annotations are used only for evaluation of unsupervised methods, but could be used for training on the label tasks.
+
+\subsection{Learn2Reg 2024--2026}
+\textbf{ReMIND2Reg} (2024, 2025) registers pre-operative multiparametric MRI to intra-operative 3D ultrasound after tumour resection. \textbf{LUMIR} (2024, 2025) asks for \emph{unsupervised} inter-subject T1 brain registration (no label supervision at train time) and adds zero-shot generalisation tests (other contrasts, 9.4\,T MRI, macaque brains). \textbf{COMULISglobe} registers second-harmonic-generation to brightfield H\&E microscopy. \textbf{PSMAReg} (2026) addresses \emph{longitudinal whole-body PSMA PET/CT} follow-up of prostate-cancer patients: the follow-up scan must be warped onto the baseline so that organs align \emph{while the lesion burden measured on PET is preserved}, i.e.\ registration must not shrink or grow tumours artificially. This last requirement is a notable shift from pure geometric accuracy towards a clinical \emph{biomarker preservation} criterion (metabolic tumour volume, MTV; total lesion glycolysis, TLG).
+
+\textit{Note:} the repositories gathered in our starting list (ConvexAdam, LapIRN, PDD-Net, Bailiang, Winter, \ldots) belong to the 2021 edition; e.g.\ \texttt{learn2reg2021\_task3} is the OASIS task. PSMAReg is a 2026 task whose recent winning solution is described in \cite{dey2026}.
+
+%--------------------------------------------------------------------
+\section{Approaches and Methods}
+\subsection{Classical methods}
+Classical registration solves an optimisation problem per image pair, $\min_\varphi\; \mathcal{S}(F,M\circ\varphi)+\lambda\,\mathcal{R}(\varphi)$, with a similarity term $\mathcal{S}$ (SSD, NCC, mutual information, MIND descriptors, NGF) and a regulariser $\mathcal{R}$. \textbf{NiftyReg} \cite{modat2010} uses B-spline free-form deformations with a bending-energy penalty; \textbf{ANTs SyN} and \textbf{Greedy}/\textbf{FireANTs} use (symmetric, diffeomorphic) velocity-field optimisation; \textbf{deedsBCV} uses discrete (MRF-like) optimisation on a coarse-to-fine grid with self-similarity features; \textbf{corrField} \cite{heinrich2015corrfield} computes sparse keypoint correspondences on a graph with a regularised belief-propagation solver. These methods need no training and are robust, but are traditionally slower (minutes per pair on CPU).
+
+\subsection{Deep learning methods}
+\textbf{VoxelMorph} \cite{balakrishnan2019} trains a U-Net to predict the displacement field in one forward pass, using an image similarity loss and a smoothness regulariser; it is the standard baseline. \textbf{LapIRN} \cite{mok2020lapirn} predicts the field with a three-level Laplacian pyramid of networks, with velocity-field/diffeomorphic parameterisation and conditional regularisation. \textbf{PDD-Net} \cite{heinrich2019pdd} predicts a probabilistic dense displacement distribution on a coarse grid of discrete displacements, then regularises it by a mean-field/diffusion step. \textbf{TransMorph} replaces the CNN encoder by a Swin transformer. \textbf{Symmetric/inverse-consistent models} such as \textbf{SITReg} \cite{honkamaa2024sitreg}, the 2024 LUMIR winner, enforce symmetry, inverse consistency and topology preservation \emph{by construction} using a multi-resolution architecture and a deformation-inversion layer. Pretrained ``foundation'' registration models (SynthMorph, uniGradICON) were evaluated as baselines in LUMIR.
+
+\subsection{Hybrid methods}
+The most successful 2021 approach, \textbf{ConvexAdam} \cite{siebert2021}, is not a pure network: it extracts features (handcrafted MIND, or CNN features trained with segmentation supervision), solves a \emph{discretised convex} correlation problem for a coarse displacement, and then refines it with \emph{Adam-based instance optimisation} on a smooth displacement parameterisation. It runs in a few seconds on a GPU and needed only small hyper-parameter changes across tasks. \textbf{MCBO/MCPO} (2024/2025 ReMIND2Reg) \cite{mcpo_repo} extend it to multimodal MRI--ultrasound by multilevel correlation pyramidal optimisation, and the 2026 PSMAReg winner similarly pairs a pretrained feature extractor with a GPU iterative solver \cite{dey2026}.
+
+\subsection{Loss functions, preprocessing and training}
+Typical loss: $\mathcal{L}=\mathcal{L}_{\text{sim}}+\lambda\mathcal{L}_{\text{reg}}\,[+\,\mu\mathcal{L}_{\text{Dice}}]$, where $\mathcal{L}_{\text{sim}}$ is NCC/LNCC (mono-modal) or MIND/NGF/MI (multimodal); $\mathcal{L}_{\text{reg}}$ is the diffusion (gradient) penalty or a diffeomorphic velocity-field parameterisation by scaling-and-squaring; and a Dice loss on warped label maps is added when labels are available. Newer entries add inverse-consistency, group-consistency and \emph{NDV} (fold-penalising) losses \cite{honkamaa2024sitreg}. Preprocessing in LUMIR/OASIS-like tasks includes skull-stripping, affine alignment to a template, bias correction and intensity normalisation; for CT, intensity clipping and resampling to 1--2\,mm are common. Pretraining on larger unpaired data (e.g.\ BCV, CHAOS for MR-CT) and random-pair sampling with intensity/spatial augmentation are the usual training strategies; test-time \emph{instance optimisation} (fine-tuning per pair) is used by many top entries. In PSMAReg additional lesion-aware volume-preservation schemes are proposed \cite{dey2026}.
+
+%--------------------------------------------------------------------
+\section{Evaluation Metrics}
+\textbf{Dice (DSC)} $=2|A\cap B|/(|A|+|B|)$ between warped moving and fixed labels measures overlap. \textbf{HD95} is the 95th percentile of surface distances (mm), a robust boundary error. \textbf{TRE} (target registration error) is the mean Euclidean distance (mm) between warped moving landmarks and fixed landmarks, $\mathrm{TRE}=\frac1N\sum_i\|\varphi(p_i^M)-p_i^F\|_2$. \textbf{DSC30/TRE30} are the 30th-percentile (worst) cases, measuring \emph{robustness}. \textbf{SDlogJ}, the standard deviation of the log Jacobian determinant $\log\det(\nabla\varphi)$, measures deformation irregularity; \textbf{NDV} (non-diffeomorphic volume) measures the fraction of volume with folding ($\det J\le 0$) \cite{liu2024ndv}. \textbf{Runtime} is reported but not part of the 2021 score. PSMAReg adds the absolute change of \textbf{MTV} and \textbf{TLG} of lesions after warping.
+
+\textbf{Ranking.} Following the Medical Segmentation Decathlon, methods are compared pairwise per metric with a one-sided Wilcoxon signed-rank test ($p<0.05$); the number of significant wins is mapped to a rank score in $[0.1,1]$, and the task score is the geometric mean over metrics. A method missing from a task gets 0.1; only methods submitted to at least four tasks enter the overall ranking \cite{hering2022}. In PSMAReg the scheme was extended: Holm-corrected Wilcoxon tests; score $=(\text{wins}+1)/K$; final score $=100\cdot \text{Acc}^{0.4}\cdot\text{Biomarker}^{0.4}\cdot\text{Regularity}^{0.2}$; biomarker and regularity scores are capped by accuracy, and a method must beat the ConvexAdam baseline on at least two accuracy metrics; 1\,000 bootstrap resamples give rank confidence intervals \cite{psmareg_results}. The gate prevents a trivial ``identity''-like solution from scoring well on regularity and biomarker preservation.
+
+%--------------------------------------------------------------------
+\section{Competition Results}
+\subsection{Learn2Reg 2020--2021}
+In 2020--2021 there were 10 and 21 teams, 65 unique entries, with 21 entries listed in the final paper, including baselines (corrField, NiftyReg, PDD-Net); organiser institutes were not eligible for awards \cite{hering2022}. Table~\ref{tab:l2r21} gives the final task scores of the main methods, and Table~\ref{tab:tasks} the top methods per task (selected numbers from \cite{hering2022}).
+
+\begin{table}[t]
+\caption{Learn2Reg 2020--21 rank scores (0.1--1, higher is better; from \cite{hering2022}, Table of overall results). Only methods submitted to $\ge4$ tasks appear in the overall ranking.}
+\label{tab:l2r21}
+\centering
+\small
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}lccccccc@{}}
+\toprule
+Method & CuR. & Hipp. & CT-CT & MR-CT & OASIS & Lung & Overall \\
+\midrule
+ConvexAdam & 0.77 & 0.75 & \textbf{0.94} & \textbf{0.82} & 0.82 & 0.81 & \textbf{0.82} \\
+LapIRN & 0.49 & \textbf{0.93} & 0.82 & 0.77 & \textbf{0.92} & 0.73 & 0.76 \\
+MEVIS & 0.42 & 0.78 & 0.60 & 0.67 & 0.51 & 0.78 & 0.61 \\
+corrField & \textbf{0.85} & 0.34 & 0.53 & 0.81 & 0.37 & \textbf{0.87} & 0.59 \\
+NiftyReg & 0.56 & 0.37 & 0.36 & 0.55 & 0.36 & 0.51 & 0.44 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\caption{Selected per-task results of Learn2Reg 2020--21 (mean DSC; TRE in mm for CuRIOUS/Lung), from \cite{hering2022}. Initial (unregistered): CuRIOUS TRE 6.38, Hipp.\ DSC 0.55, CT-CT 0.28, MR-CT 0.33, OASIS 0.56, Lung TRE 10.24.}
+\label{tab:tasks}
+\centering
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}llccc@{}}
+\toprule
+Task & Method & Main metric & HD95 & SDlogJ \\
+\midrule
+CuRIOUS & corrField & TRE 2.84 & -- & 0.00 \\
+        & PDD-Net & 3.08 & -- & 0.00 \\
+        & ConvexAdam & 3.31 & -- & 0.00 \\
+Hippocampus & LapIRN & DSC 0.88 & 1.30 & 0.05 \\
+        & Estienne & 0.85 & 1.51 & 0.09 \\
+        & ConvexAdam & 0.84 & 1.85 & 0.07 \\
+Abdomen CT-CT & ConvexAdam & DSC 0.69 & 11.03 & 0.06 \\
+        & Estienne & 0.69 & 11.77 & 0.18 \\
+        & LapIRN & 0.67 & 12.51 & 0.12 \\
+Abdomen MR-CT & ConvexAdam & DSC 0.75 & 24.92 & 0.09 \\
+        & corrField & 0.76 & 23.35 & 0.10 \\
+        & PIMed & 0.78 & 21.99 & 0.07 \\
+OASIS & LapIRN & DSC 0.82 & 1.67 & 0.07 \\
+        & ConvexAdam & 0.81 & 1.63 & 0.07 \\
+        & Bailiang & 0.67 & 2.74 & 0.04 \\
+        & Winter & 0.77 & 2.16 & 0.08 \\
+Lung CT & corrField & TRE 1.75 & -- & 0.05 \\
+        & ConvexAdam & 1.79 & -- & 0.06 \\
+        & LapIRN & 1.98 & -- & 0.06 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Ranking of the teams listed in our starting set.} ConvexAdam finished first overall (top three on every task and winner of CT-CT and MR-CT), LapIRN second (best on Hippocampus and OASIS), MEVIS third, corrField fourth (best on intra-patient tasks CuRIOUS and Lung). PDD-Net and NiftyReg served as baselines. Other teams were considerably lower on the multimodal MR-CT task (e.g.\ Imperial's iSTN-based method DSC 0.51, Multi-brain 0.54, Winter 0.55, Gunnarsson 0.43 on CT-CT) and in particular showed that methods trained with one network for several tasks (Gunnarsson) were worse than task-specific solutions; Estienne's segmentation-supervised network was near the top on CT-CT and Hippocampus. Imperial (invertible spatial transformer networks), Multi-brain (a generative model) and Bailiang (OASIS only) ranked in the lower half of their tasks; they are still useful reference points for comparing method families.
+
+\textbf{Additional experiments in \cite{hering2022}.} (a) \emph{Label bias:} for ConvexAdam on CT-CT, training with all 13 organ labels gave DSC 69\,\%, with 4 labels 55\,\%, and with none 45\,\%; the organisers call supplying test structures for training ``the most problematic limitation'' of the challenge. (b) \emph{Transfer:} without retuning, MEVIS, ConvexAdam and corrField reached 1.22--1.34\,mm TRE on DIR-Lab, which supports their robustness. (c) A VoxelMorph baseline achieved a mean OASIS DSC of 76.9\,\% and a Lung TRE of 7.51\,mm (13th place).
+
+\subsection{Learn2Reg 2024 and 2025}
+Table~\ref{tab:lumir} shows the top LUMIR 2024 test results \cite{chen2025lumir}. The winner (honkamj, SITReg) is a deep network with topology preservation by construction; second and third were MadeForLife (GroupMorph/VoxelMorph) and LYU1 (pyramid network with auxiliary decoder); the best optimisation-based baseline was FireANTs-Greedy (rank 12), and ANTs SyN placed 20th of 21 methods, with only VoxelMorph (and its NDV of 1.2\,\%) behind it. 39 participants in 31 teams submitted 305 validation entries and 12 teams submitted test models. For ReMIND2Reg 2024 \cite{hansen2025l2r24}, in contrast, the \emph{organiser baseline NiftyReg} (TRE 2.87\,mm) beat all participants (best: junyi-wang 4.42\,mm, 3D CycleGAN style transfer + SynthMorph; next\_gen\_nn 3.71\,mm, ConvexAdam-based MCBO), and several methods were no better than the initial misalignment (4.81\,mm). In 2025 the winner of ReMIND2Reg was next-gen-nn's MCPO \cite{mcpo_repo}.
+
+\begin{table}[t]
+\caption{LUMIR 2024 test set, selected methods (from \cite{chen2025lumir}). Rank is the overall rank among 22 entries; NDV in \% of volume.}
+\label{tab:lumir}
+\centering
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+Method & Rank & DSC$\uparrow$ & HD95$\downarrow$ & TRE$\downarrow$ & NDV$\downarrow$ \\
+\midrule
+honkamj (SITReg) & 1 & 0.785 & 3.04 & 3.09 & 0.0025 \\
+MadeForLife & 2 & 0.778 & 3.29 & 3.07 & 0.0121 \\
+LYU1 & 3 & 0.778 & 3.25 & 3.13 & 0.0150 \\
+next-gen-nn & 5 & 0.777 & 3.28 & 3.13 & 0.0001 \\
+FireANTs-Greedy & 12 & 0.752 & 3.67 & 3.15 & 0.0 \\
+ANTs SyN & 20 & 0.703 & 3.69 & 3.48 & 0.0 \\
+Initial (no reg.) & 22 & 0.555 & 4.92 & 4.38 & 0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{PSMAReg 2026}
+Table~\ref{tab:psma} lists the top test-phase entries as published by the organisers \cite{psmareg_results}. The winner (neeldey, Dey and Dalca \cite{dey2026}) improved the composite score by a large margin without task-specific training: it used a pretrained 3D foundation feature extractor (anatomix) and off-the-shelf segmentations as complementary representations, optimised iteratively with the GPU solver FireANTs, plus lesion-wise volume-preservation. Ranks 3 to 13 overlap substantially in the bootstrap analysis. Two of 16 teams failed the ConvexAdam gate. Among baselines, TransMorph with instance optimisation reached CT DSC 0.80 but had large MTV/TLG errors (about 10\,\%), showing the accuracy/biomarker trade-off.
+
+\begin{table}[t]
+\caption{PSMAReg 2026 test phase, top entries (organiser results \cite{psmareg_results}). MTV/TLG: median absolute change (\%); NDV in \%.}
+\label{tab:psma}
+\centering
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}llccccc@{}}
+\toprule
+\# & Team & Score & CT DSC & PET DSC & MTV & NDV \\
+\midrule
+1 & neeldey & 71.4 & 0.830 & 0.610 & 1.78 & 0.0008 \\
+2 & MIAgent & 37.3 & 0.832 & 0.628 & 5.37 & 0.0032 \\
+3 & tinymilky & 35.6 & 0.832 & 0.598 & 3.41 & 0.0009 \\
+12 & bailiangj & 19.9 & 0.789 & 0.604 & 5.03 & 0.0012 \\
+-- & ConvexAdam (base) & -- & 0.735 & 0.594 & 2.76 & 0.0 \\
+-- & TransMorph + IO & -- & 0.800 & 0.642 & 9.74 & 0.0703 \\
+-- & Affine only & -- & 0.616 & 0.505 & 1.43 & 0.0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+%--------------------------------------------------------------------
+\section{Discussion and Conclusions}
+\textbf{What worked.} (1) \emph{Hybrid approaches}: all top-3 teams of 2021 combined learning with optimisation, and the 2026 winner does the same with foundation features; ConvexAdam, LapIRN and corrField worked robustly on all tasks with minimal retuning \cite{hering2022}. (2) \emph{Large training sets} (LUMIR) allow deep learning to beat conventional optimisation, whereas on small multimodal data (CuRIOUS, ReMIND2Reg) classical or optimisation-based methods win. (3) \emph{Smooth, regular deformations} correlated with better accuracy, and diffeomorphic, inverse-consistent designs (SITReg) now lead accuracy \emph{and} regularity. (4) \emph{Instance optimisation} improves accuracy at moderate cost (e.g.\ uniGradICON rose from 14th to 9th on LUMIR with per-pair fine-tuning). (5) Learning from segmentation labels mostly helps inter-subject tasks.
+
+\textbf{What did not.} No architecture was clearly superior (the organisers ``could not identify any architecture that was advantageous''); a single network shared across tasks underperformed task-specific solutions; transformer-based and foundation-model baselines gave mixed results; and many entries failed to beat the initial alignment on hard multimodal tasks. Participation also dropped steeply between validation and test phases (13 to 5 teams for ReMIND2Reg).
+
+\textbf{Problems and limitations of the datasets.} The label-bias experiment shows that benchmarks where test labels are used for training measure supervised segmentation transfer rather than registration. Few annotated intra-patient cases exist; Dice and smoothness are proxies for true correspondence; LUMIR labels come from an automatic parcellation (SLANT) that may distort Dice/HD95 \cite{jena2025}; and independent re-evaluation (LUMirage, a 2026 submission under review) reports that deep methods degrade on out-of-distribution contrasts (T2, T2*, FLAIR), cannot run at 0.6\,mm resolution and are sensitive to preprocessing, contradicting the more optimistic zero-shot conclusions of \cite{chen2025lumir}. Overall rankings can also hinge on tiny, non-significant differences, as the PSMAReg bootstrap shows.
+
+\textbf{What we can reuse for our classification project.} (i) Registration is a viable \emph{preprocessing step} (alignment to an atlas) and a source of anatomically consistent features; the optimisation-based ConvexAdam and the pretrained anatomix/SynthMorph models are ready-to-use, no-training options. (ii) Pretrained self-supervised features (DINO-style, anatomix) transfer across tasks and could be tested as classification backbones. (iii) The evaluation methodology---paired Wilcoxon tests, a robustness percentile, bootstrap ranking and explicit leakage checks---is directly applicable to comparing classifiers. (iv) Avoid label leakage and always report a failure/robustness measure next to a mean.
+
+\textbf{Future work.} A next step is to reproduce a baseline (ConvexAdam on OASIS or LUMIR) and quantify the effect of the preprocessing choices discussed above; this was explicitly out of scope here.
+
+%--------------------------------------------------------------------
+\section*{Source Notes}
+Numbers in Tables~\ref{tab:l2r21}--\ref{tab:psma} come from the arXiv versions of the cited papers and from the organisers' repositories. Items we could not verify (full LUMIR zero-shot tables, 2022--2023 editions, PSMAReg team write-ups other than the winner, the official Learn2Reg website) are deliberately not reported; the challenge website blocked automated access.
+
+\begin{thebibliography}{99}
+\bibitem{hering2022} A.~Hering, L.~Hansen, T.~C.~W.~Mok, \ldots, A.~V.~Dalca, M.~P.~Heinrich, ``Learn2Reg: comprehensive multi-task medical image registration challenge, dataset and evaluation in the era of deep learning,'' \emph{IEEE Trans.\ Med.\ Imaging}, 2022, arXiv:2112.04489.
+\bibitem{hansen2025l2r24} L.~Hansen \emph{et al.}, ``Learn2Reg 2024: New benchmark datasets driving progress on new challenges,'' \emph{J.\ Mach.\ Learn.\ Biomed.\ Imaging (MELBA)}, vol.~3, 2025, arXiv:2509.01217.
+\bibitem{heyer2025oncoreg} W.~Heyer \emph{et al.}, ``OncoReg: Medical image registration for oncological challenges,'' \emph{MELBA}, 2026, arXiv:2503.23179.
+\bibitem{chen2025lumir} J.~Chen \emph{et al.}, ``Beyond the LUMIR challenge: The pathway to foundational registration models,'' arXiv:2505.24160.
+\bibitem{jena2025} R.~Jena, P.~Chaudhari, J.~C.~Gee, ``The LUMirage: An independent evaluation of zero-shot performance in the LUMIR challenge,'' arXiv:2512.15505 (MIDL 2026 submission, under review).
+\bibitem{dey2026} N.~Dey and A.~V.~Dalca, ``Registration is a representation problem: Solving whole-body PET/CT registration,'' arXiv:2610.18804, 2026.
+\bibitem{siebert2021} H.~Siebert, L.~Hansen, M.~P.~Heinrich, ``Fast 3D registration with accurate optimisation and little learning for Learn2Reg 2021,'' arXiv:2112.03053.
+\bibitem{mok2020lapirn} T.~C.~W.~Mok and A.~C.~S.~Chung, ``Large deformation diffeomorphic image registration with Laplacian pyramid networks,'' in \emph{MICCAI}, 2020.
+\bibitem{balakrishnan2019} G.~Balakrishnan \emph{et al.}, ``VoxelMorph: A learning framework for deformable medical image registration,'' \emph{IEEE Trans.\ Med.\ Imaging}, 2019.
+\bibitem{heinrich2019pdd} M.~P.~Heinrich, ``Closing the gap between deep and conventional image registration using probabilistic dense displacement networks,'' in \emph{MICCAI}, 2019.
+\bibitem{heinrich2015corrfield} M.~P.~Heinrich, H.~Handels, I.~J.~A.~Simpson, ``Estimating large lung motion in COPD patients by symmetric regularised correspondence fields,'' in \emph{MICCAI}, 2015.
+\bibitem{modat2010} M.~Modat \emph{et al.}, ``Fast free-form deformation using graphics processing units,'' \emph{Comput.\ Methods Programs Biomed.}, 2010.
+\bibitem{honkamaa2024sitreg} J.~Honkamaa and P.~Marttinen, ``SITReg: Multi-resolution architecture for symmetric, inverse consistent, and topology preserving image registration,'' \emph{MELBA}, 2024. Code: \url{https://github.com/honkamj/SITReg}.
+\bibitem{liu2024ndv} Y.~Liu \emph{et al.}, ``On finite difference Jacobian computation in deformable image registration,'' \emph{Int.\ J.\ Comput.\ Vis.}, 2024.
+\bibitem{mcpo_repo} MCPO (next-gen-nn): Unsupervised MRI-US multimodal registration with multilevel correlation pyramidal optimization, arXiv:2602.06288; code: \url{https://github.com/wjiazheng/MCPO}.
+\bibitem{psmareg_repo} JHU-MedImage-Reg, Learn2Reg 2026 PSMAReg repository, \url{https://github.com/JHU-MedImage-Reg/Learn2Reg26_PSMA}.
+\bibitem{psmareg_results} JHU-MedImage-Reg, PSMAReg test-phase results, \url{https://github.com/JHU-MedImage-Reg/Learn2Reg26_PSMA}, 2026.
+\bibitem{l2rsite} Learn2Reg challenge, \url{https://learn2reg.grand-challenge.org/}.
+\bibitem{lumir25_repo} JHU-MedImage-Reg, LUMIR25 repository, \url{https://github.com/JHU-MedImage-Reg/LUMIR25_L2R25}.
+\bibitem{team_repos} Team repositories: ConvexAdam \url{https://github.com/multimodallearning/convexAdam}; LapIRN \url{https://github.com/cwmok/Conditional_LapIRN}; PDD-Net \url{https://github.com/multimodallearning/pdd_net}; NiftyReg \url{https://github.com/KCL-BMEIS/niftyreg}; Bailiang \url{https://github.com/BailiangJ/learn2reg2021_task3}; Estienne \url{https://github.com/TheoEst/abdominal_registration}; Gunnarsson \url{https://github.com/ngunnar/learning-a-deformable-registration-pyramid}; Imperial \url{https://github.com/biomedia-mira/istn}; Multi-brain \url{https://github.com/WTCN-computational-anatomy-group/mb}; Winter \url{https://github.com/WinterPan2017/ADLReg}.
+\end{thebibliography}
+
+\end{document}

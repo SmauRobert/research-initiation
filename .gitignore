@@ -1,0 +1,28 @@
+# LaTeX build artifacts
+*.aux
+*.log
+*.fls
+*.fdb_latexmk
+*.out
+*.synctex.gz
+*.toc
+*.bbl
+*.blg
+paper/*.pdf
+
+# Data, weights, outputs (never commit)
+data/
+weights/
+*.nii
+*.nii.gz
+*.pth
+*.pt
+*.ckpt
+*.h5
+outputs/
+runs/
+
+# Python
+__pycache__/
+.venv/
+*.pyc
