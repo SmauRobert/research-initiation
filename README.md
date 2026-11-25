@@ -20,6 +20,7 @@ Earlier editions (2020-2025) are covered as history: *how we got here*.
 | Catalogue of tools, repos and historic implementations | [docs/05-tools-and-baselines.md](docs/05-tools-and-baselines.md) |
 | Our machine and what we can/can't reproduce | [docs/06-environment-and-constraints.md](docs/06-environment-and-constraints.md) |
 | Experiments to run, improvements, questions for the teacher, open items | [docs/07-research-directions.md](docs/07-research-directions.md) |
+| **All tasks 2020-2026: every submission with write-up/code – method, hardware to reproduce, results** | [docs/08-submissions-table.md](docs/08-submissions-table.md) |
 
 ## Key findings so far (one screen)
 1. **Registration** = finding a deformation that aligns a moving image to a fixed one; every method trades accuracy against regularity (no folding).
