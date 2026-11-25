@@ -61,4 +61,4 @@ Overview: [Hansen et al., MELBA 2025, arXiv 2509.01217](https://arxiv.org/abs/25
 4. Pretrained / foundation features transfer (anatomix, uniGradICON, SynthMorph).
 5. Beware label leakage and automatic-label bias (SLANT in LUMIR).
 
-Unread local material: four 2024 workshop PDFs (WBIR_24_L2R, next-gen-nn talk, COMULISglobe, VROC talk) – password-protected; need unprotected copies.
+Local PDFs (the four 2024 workshop decks, the TMI paper, the 2022 slides, the 2026 design document) have now been read: see [09-local-pdf-sources.md](09-local-pdf-sources.md). 2022 (NLST winners xi/Birmingham and VROC, shared 0.707) and the 2024 participation numbers come from there.

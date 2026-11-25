@@ -59,6 +59,9 @@ Repo: https://github.com/MFaizyabAli/Learn2Reg26_L2B (MIT badge, no LICENSE file
 - Zenodo challenge description (CC-BY-4.0): https://zenodo.org/records/19713712 – PDF text not extractable automatically; open manually.
 - Referenced but missing from repo: `COPDGene_PROCESSING.md`.
 
+## Plan versus what shipped (official design document, April 2026)
+The MICCAI design document ([09 §4](09-local-pdf-sources.md)) describes a different setup: COPDGene only (~1,000 largest-volume-change pairs; ~800 train, ~20 val, 50-100 test), 1 mm isotropic, HU clipped to ±1024, "unsupervised" (images only), fissure **PRAUC** via FissureNet, lung-mask Dice, costophrenic ASSD, folding %, and **runtime** as a metric. The repo above instead uses NLST for training, 1.5 mm grids, fissure ASD/HD95 and no runtime term. Use the repo numbers; ask the organisers which is authoritative for data access (COPDGene is application-gated; fissure/lobe labels were generated for the challenge and are not public).
+
 ## Context
 - The 2021 lung task (Radboud insp/exp CT, TRE) and NLST (2022-24) are different datasets; Learn2Breath is a new COPDGene-based benchmark focused on large volume change.
 - NLST 2023 top results: LapIRNv2 TRE 1.44 mm, corrField 1.64 mm ([arXiv 2509.01217](https://arxiv.org/abs/2509.01217)).

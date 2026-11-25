@@ -9,7 +9,7 @@ Goal: for every task, every submission for which we found a write-up or implemen
 - **Results** are copied from the cited table; metrics differ per task (DSC ↑, HD95 mm ↓, TRE mm ↓, SDlogJ/%NDV ↓, rank score ↑). Validation and test numbers are labelled.
 - **Evidence**: *full* = full text read; *abs* = abstract/README only; *snippet* = search snippet. All pages were read through a summarising fetcher, so exact numbers should be re-checked before citing.
 - Our machine for reference: RTX 5060 Ti **16 GB**, 32 GB RAM, Ryzen 5 5600X, WSL2 available ([06](06-environment-and-constraints.md)).
-- Not read anywhere here: learn2reg.grand-challenge.org (HTTP 403), most Springer LNCS chapters, several workshop PDFs.
+- Not read anywhere here: learn2reg.grand-challenge.org (HTTP 403), most Springer LNCS chapters. Eight PDFs obtained manually (TMI paper, 2022 slides, 2024 slides, 2026 design document) are digested in [09-local-pdf-sources.md](09-local-pdf-sources.md) and folded in below.
 
 ---------------------------------------------------------------------
 
@@ -18,7 +18,7 @@ Goal: for every task, every submission for which we found a write-up or implemen
 | Edition / task | Teams with public write-up or code | Hardware stated for reproduction? | Our feasibility (16 GB) |
 |---|---|---|---|
 | 2020-21 six tasks (Hering et al.) | ~15 of 21 have a ref or repo; repos: ConvexAdam, LapIRN, PDD-Net, corrField, NiftyReg, Estienne, Gunnarsson, Imperial, Multi-brain, Winter, Bailiang | only the common runtime machine (Xeon 4210R + Quadro RTX 8000); no per-team VRAM | small 3D volumes (64³-192×160×256): most are feasible |
-| 2022 | none found | – | – |
+| 2022 | ranking only (organiser slides, [09](09-local-pdf-sources.md)); no team paper/code identified except team repos of known groups (VROC, Fourier-Net/xi, ConvexAdam, LapIRN) | none | – |
 | 2023 NLST / ThoraxCBCT / OncoReg | Fourier-Net, DINO-Reg, LapIRNv2 repo, MONAI notebook, VoxelMorph++ | RTX 4000 SFF Ada 20 GB (OncoReg paper, whose runs unclear) | likely |
 | 2024 LUMIR | SITReg, next-gen-nn (EOIR), MadeForLife (GroupMorph), VROC, TimH, DutchMasters, lukasf, Bailiang, baselines | CPU runtimes for all; GPU only for next-gen-nn (A6000), SITReg (4×A100/H100 training; 0.37 s, 3.4 GB inference), TransMorph etc. | inference yes; training of SITReg no |
 | 2024 ReMIND2Reg | NiftyReg baseline, MCBO, VROC, junyi-wang, (SamPLe-like) | junyi-wang: RTX 3090 | optimisation-based ones feasible |
@@ -175,7 +175,7 @@ Everything else (ConvexAdam, corrField, PDD-Net, NiftyReg, MEVIS, Imperial, Gunn
 | Multi-brain (2021) | none for L2R; MATLAB + SPM12 | not stated | GPL-3.0 |
 | MEVIS | LNCS 12587 abstract only (RegLib, proprietary Fraunhofer library per overview, unconfirmed) | not stated | no code found |
 
-Caveat: some overview table rows (PIMed, PDD-Net in the overall table; Estienne/lWM Hippocampus row ordering; PIMed CT-CT RT) were misaligned in the extraction; verify against the TMI PDF (a readable copy: https://research.birmingham.ac.uk/files/187601417/HeringA2023Learn2Reg.pdf) before citing those cells.
+Verification (2026-11-25): tables III-VIII above were compared cell by cell with the TMI journal PDF (rendered images) and match. Overall rank scores (Table IX, teams with ≥ 4 tasks): ConvexAdam 0.82, LapIRN 0.76, MEVIS 0.61, corrField 0.59, NiftyReg 0.44, PIMed 0.35, PDD-Net 0.34, Gunnarsson 0.19 (intra-patient: ConvexAdam 0.80, corrField 0.84, LapIRN 0.65; inter-patient: LapIRN 0.89, ConvexAdam 0.83, MEVIS 0.62). Details in [09 §1](09-local-pdf-sources.md).
 
 ---------------------------------------------------------------------
 
@@ -183,10 +183,24 @@ Caveat: some overview table rows (PIMed, PDD-Net in the overall table; Estienne/
 
 | Item | Status |
 |---|---|
-| Tasks | official page (snippet): NLST thoracic CT (new), continuation of earlier tasks, self-configuring/universal registration task. Not verified |
-| Teams, methods, hardware, results | **not found** (site 403; no 2022 team paper identified) |
+| Tasks | Task 1 NLST (new; 100 train pairs at release, >500 extended with automatic keypoints, 10 val, 25 test pairs with ≥ 100 manual landmarks); Task 2 continuation of 2021 (restructured); Task 3 "hidden" type-3 challenge on H1 lung / H2 abdomen MR / H3 brain (Docker train+inference, NVIDIA A100-80 on the organiser side) – source: organiser slides (Großbröhmer & Heinrich, MICCAI 2022 workshop) |
+| Teams, methods | 9 teams on NLST (list below); no team papers or hardware found |
+| Hardware | none stated by teams; organisers used an A100-80 for the hidden task |
 
-Nothing more can be tabulated for 2022; candidate source: LNCS 2022 workshop proceedings and the grand-challenge leaderboards (open manually).
+**Task 1 NLST final test ranking** (all-rank score over KP-TRE, LM-TRE, SDlogJ, runtime; source: slides, see [09 §2](09-local-pdf-sources.md)):
+| Rank | Team | Score | Method / code (what we know) |
+|---|---|---|---|
+| 1 (shared) | xi – Xi Jia, Jinming Duan (Univ. Birmingham), Docker | 0.707 | Fourier-Net family (band-limited displacement) – https://github.com/xi-jia/Fourier-Net (identification as the 2022 entry is an inference) |
+| 1 (shared) | VROC – Sentker, Madesta, Werner (UKE Hamburg), displacement fields | 0.707 | variational registration, NCC/NGF + Demons forces – https://github.com/IPMI-ICNS-UKE/vroc |
+| 3 | fraunhoferMEVIS (Docker) | 0.656 | MEVIS conventional pipeline (no code found) |
+| 4 | cwmokab (Tony Mok) | 0.646 | LapIRN family – https://github.com/cwmok/LapIRN |
+| 5 | convexAdam (Hanna Siebert) | 0.578 | ConvexAdam – https://github.com/multimodallearning/convexAdam |
+| 6 | corrfield (organiser baseline) | 0.503 | https://grand-challenge.org/algorithms/corrfield/ |
+| 7 | BDAV_USYD (Mingyuan Meng) | 0.400 | not found |
+| 8 | yihaoliu (Yihao Liu) | 0.252 | not found |
+| 9 | Sunnybrook-Waterloo (Vignesh Sivan) | 0.147 | not found |
+
+Hidden Task 3: 4 participating teams; successful submissions H1 lung 4/4, H2 abdomen 1/3, H3 brain 1/3; organiser baselines (`l2r_git` self-configuring, deedsBCV, corrField, zero field) all ran on every hidden task. Interim DSC figures are in [09 §2](09-local-pdf-sources.md) (column-to-task mapping unverified). Per-team 2022 results of Task 2 and the final Task 3 ranking were **not** in the slides. Candidate sources: LNCS 2022 workshop proceedings and the grand-challenge leaderboards (open manually).
 
 ---------------------------------------------------------------------
 
@@ -237,6 +251,8 @@ DINO-Reg paper: MICCAI 2024, [arXiv 2402.15687](https://arxiv.org/abs/2402.15687
 ---------------------------------------------------------------------
 
 ## 4. Learn2Reg 2024
+
+Local slide decks (Heyer; next-gen-nn; VROC; Wodzinski) add participation numbers, dataset sizes and method details, summarised in [09 §3](09-local-pdf-sources.md); where slide numbers differ from the overview paper (COMULIS ranks, LUMIR podium cards) the paper is followed here and the difference is noted there. next-gen-nn's LUMIR entry (EOIR) used an **NVIDIA A6000**, 200 epochs, Adam 4e-4 (their slides). VROC: case-wise hyper-parameter optimisation with NCC as surrogate loss (slides).
 
 Overview: Hansen et al., [arXiv 2509.01217](https://arxiv.org/abs/2509.01217) (MELBA 2025). The overview reports **no hardware or per-pair runtime** for any task. LUMIR paper ([arXiv 2505.24160](https://arxiv.org/abs/2505.24160)) reports **CPU** runtimes (Intel Xeon Silver 4410Y, 535 GB RAM, mean of 10 runs incl. I/O); it says most methods run in about 30 s or less on GPU.
 

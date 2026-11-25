@@ -10,7 +10,7 @@ Longitudinal whole-body **PSMA PET/CT** of prostate-cancer patients. Warp the **
 ## Data
 - Train/val: autoPET-III PSMA cohort (LMU Munich): 378 patients, 166 with longitudinal studies (202 training pairs in the winner's paper; other teams report 146 paired patients / 299 pairs – splits differ).
 - Common grid 2.7344×2.7344×3.27 mm, 192×192×288 voxels; TotalSegmentator organ labels (117 classes), expert lesion masks. No landmarks.
-- Test (hidden): independent JHU cohort, 85 patients → 80 kept (5 excluded) = 160 pairs (both directions). Some READMEs say "~200 pairs" – inconsistent.
+- Test (hidden): independent JHU cohort, 85 patients → 80 kept (5 excluded) = 160 pairs (both directions). Some READMEs say "~200 pairs" – inconsistent. The official design document (April 2026, [09 §4](09-local-pdf-sources.md)) states a third figure: **131 sequential cases = 262 scans from 131 JHU patients**, and gives the training/validation sizes: 131 + 33 sequential cases (from 164 autoPET patients) + 214 single-time-point patients (training only).
 - Public source dataset: PSMA-PET-CT-Lesions on TCIA, DOI [10.7937/r7ep-3x37](https://doi.org/10.7937/r7ep-3x37); autoPET-III site: https://autopet-iii.grand-challenge.org/
 - File naming: `PSMARegPSMA_XXXX_0000_00.nii.gz` (fixed CT), `_0001_00` (fixed PET), `_0000_01` (moving CT), `_0001_01` (moving PET). Output `disp_<subject>_00_<subject>_01.nii.gz`, float32 `(3,X,Y,Z)`, voxel units, mapping moving→fixed.
 

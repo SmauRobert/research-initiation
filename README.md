@@ -21,6 +21,7 @@ Earlier editions (2020-2025) are covered as history: *how we got here*.
 | Our machine and what we can/can't reproduce | [docs/06-environment-and-constraints.md](docs/06-environment-and-constraints.md) |
 | Experiments to run, improvements, questions for the teacher, open items | [docs/07-research-directions.md](docs/07-research-directions.md) |
 | **All tasks 2020-2026: every submission with write-up/code – method, hardware to reproduce, results** | [docs/08-submissions-table.md](docs/08-submissions-table.md) |
+| Digest of the 8 PDFs we obtained manually (TMI paper, 2022 and 2024 slides, 2026 official design document) | [docs/09-local-pdf-sources.md](docs/09-local-pdf-sources.md) |
 
 ## Key findings so far (one screen)
 1. **Registration** = finding a deformation that aligns a moving image to a fixed one; every method trades accuracy against regularity (no folding).

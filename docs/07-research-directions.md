@@ -31,7 +31,8 @@ Back to [README](../README.md) · Previous: [environment](06-environment-and-con
 ## D. Open items on the information side
 - Data download route for PSMAReg train/val and for NLST (Learn2Breath) – unclear from repos.
 - Whether post-challenge Codabench submissions are open (needed for official scores of our runs).
-- Unread resources: AdaptReg repo, mbeguin source, `psma_gen` repo, Learn2Breath `ranking_table.csv`, Zenodo PDF 19713712 (text extraction failed), four password-protected 2024 workshop PDFs.
+- Unread resources: AdaptReg repo, mbeguin source, `psma_gen` repo, Learn2Breath `ranking_table.csv`, Zenodo PDF 19713712 (text extraction failed). *(The four 2024 workshop PDFs and four more local PDFs were read on 2026-11-25: [09](09-local-pdf-sources.md).)*
+- New open questions from the 2026 design document: true PSMAReg test size (131 vs 160 vs ~200 pairs); whether the Learn2Breath plan (COPDGene training, PRAUC metric, runtime) or the repo (NLST, ASD/HD95) is authoritative; whether the PSMAReg "open call" still accepts late submissions.
 - Missing write-ups for PSMAReg ranks 2, 3, 6, 7, 9-16 and all Learn2Breath teams – re-check arXiv/GitHub in a few weeks.
 - The challenge website (403) – open it manually and compare against [03](03-psmareg-2026.md) and [04](04-learn2breath-2026.md).
 
