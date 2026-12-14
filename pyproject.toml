@@ -1,0 +1,26 @@
+[project]
+name = "research-initiation"
+version = "0.1.0"
+requires-python = ">=3.13"
+dependencies = [
+    "torch>=2.11",
+    "numpy",
+    "scipy",
+    "nibabel",
+    "SimpleITK",
+    "nvidia-ml-py",
+    "psutil",
+    "matplotlib",
+    "streamlit",
+]
+
+[tool.uv]
+package = false
+
+[[tool.uv.index]]
+name = "pytorch-cu128"
+url = "https://download.pytorch.org/whl/cu128"
+explicit = true
+
+[tool.uv.sources]
+torch = { index = "pytorch-cu128" }
