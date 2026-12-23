@@ -1,0 +1,255 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+\usepackage{cite}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{url}
+\usepackage[hidelinks]{hyperref}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,fit}
+
+\graphicspath{{figures/}}
+\renewcommand{\topfraction}{0.95}
+\renewcommand{\dblfloatpagefraction}{0.8}
+\renewcommand{\dbltopfraction}{0.95}
+\renewcommand{\textfraction}{0.05}
+\setlength{\dbltextfloatsep}{8pt plus 2pt minus 2pt}
+
+\begin{document}
+
+\title{ConvexAdam and Its Multilevel Successors on Multimodal 3D Registration: Reproduction and Ablation}
+
+\author{\IEEEauthorblockN{Smau George Robert\hspace{2em}Florea Robert Andrei}
+\IEEEauthorblockA{Faculty of Computer Science, ``Alexandru Ioan Cuza'' University of Iasi\\
+Deep Learning and Generative AI, Master 1}}
+
+\maketitle
+
+\begin{abstract}
+Image registration aligns two scans of the same patient so that the same anatomy overlaps. We study ConvexAdam, a registration method that needs no training, and its two successors, MCBO and MCPO, on pairs from different scanners: brain MRI with ultrasound, and abdominal CT with MRI. MCPO had the lowest mean error on every dataset. On the brain data its accuracy comes mainly from a rigid alignment step and from the image descriptor it uses; most of its multilevel structure can be removed.
+\end{abstract}
+
+%--------------------------------------------------------------------
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.54\textwidth]{data.png}
+\caption{One pair from each kind of data. The ultrasound covers only a small cone of the brain and shows boundaries and vessels, not tissue contrast.}
+\label{fig:data}
+\end{figure*}
+
+\section{Introduction}
+\textbf{Registration} takes a \emph{fixed} image and a \emph{moving} image and finds, for every point of the fixed one, the displacement that leads to the same anatomy in the moving one. The result is a 3D \emph{displacement field}, used to warp the moving image onto the fixed one. The field is \emph{rigid} if the whole image only rotates and shifts, and \emph{deformable} if every region can move differently.
+
+One use is brain tumour surgery. The surgeon plans on an MRI taken before the operation, but the brain shifts once the skull is opened. Ultrasound (US) taken during surgery shows the current position, and registering the two brings the plan up to date. A second is combining CT and MRI of the abdomen, which show different tissue properties. Both are \emph{multimodal}: the same tissue has unrelated brightness in the two images (Fig.~\ref{fig:data}), so they cannot be compared voxel by voxel.
+
+\textbf{Learn2Reg} \cite{hansen2025,hering2023} is a yearly registration competition at the MICCAI conference. Organisers release image pairs for several tasks and score submitted methods on hidden test cases. Our question is: \emph{do the successors of ConvexAdam beat it on multimodal pairs, and which of their parts do the work?}
+
+%--------------------------------------------------------------------
+\begin{figure*}[t]
+\centering
+\begin{tikzpicture}[font=\footnotesize, >=Stealth,
+  box/.style={draw=black!55, rounded corners=1.5pt, minimum height=6mm, inner sep=3pt, align=center},
+  new/.style={box, fill=orange!15, draw=orange!80!black},
+  feat/.style={box, fill=blue!8}]
+  \node[feat] (f1) {MIND};
+  \node[box, right=4mm of f1] (c1) {cost volume};
+  \node[box, right=4mm of c1] (v1) {coupled\\convex};
+  \node[box, right=4mm of v1] (a1) {Adam};
+  \draw[->] (f1) -- (c1); \draw[->] (c1) -- (v1); \draw[->] (v1) -- (a1);
+  \node[left=4mm of f1, anchor=east] {\textbf{ConvexAdam}};
+
+  \node[feat, below=6mm of f1] (f2) {MIND};
+  \node[new, right=4mm of f2] (c2) {4 pooling levels,\\each solved alone};
+  \node[new, right=4mm of c2] (v2) {weighted\\sum};
+  \draw[->] (f2) -- (c2); \draw[->] (c2) -- (v2);
+  \node[left=4mm of f2, anchor=east] {\textbf{MCBO}};
+
+  \node[feat, below=11mm of f2] (f3) {MIND};
+  \node[box, right=4mm of f3] (c3) {cost volume,\\coupled convex};
+  \node[new, right=4mm of c3] (r3) {rigid fit,\\warp};
+  \node[box, right=14mm of r3] (a3) {Adam +\\patch MI};
+  \draw[->] (f3) -- (c3); \draw[->] (c3) -- (r3); \draw[->] (r3) -- (a3);
+  \draw[->] (r3.north) to[bend right=28] node[above, inner sep=1pt]{next level (6, 5, 4, 3)} (c3.north);
+  \node[left=4mm of f3, anchor=east] {\textbf{MCPO}};
+\end{tikzpicture}
+\caption{The three methods. Orange marks what each successor changes in the flow. None of the three is trained.}
+\label{fig:methods}
+\end{figure*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.76\textwidth]{reproduction.pdf}
+\caption{Published methods on all sets. Blue: MCPO. The best value of each set is bold.}
+\label{fig:repro}
+\end{figure*}
+
+\section{Methods}
+We summarise the paper behind each method (Fig.~\ref{fig:methods}).
+
+\subsection{ConvexAdam}
+Siebert, Hansen and Heinrich (University of L\"ubeck) \cite{siebert2022} observe that registration networks are slow to train, hard to apply to a new task and weak on large deformations. They separate the image features from the alignment, which is optimised for each pair in four steps: MIND-SSC image descriptors \cite{heinrich2013}, a cost volume, coupled convex optimisation \cite{heinrich2014} and Adam refinement. They evaluate on the three tasks of Learn2Reg 2021, adding features from a segmentation network on some. Dice rose from 0.331 to 0.754 on CT--MRI of the chest and abdomen and from 0.559 to 0.799 between brain MRIs of different people, and the lung CT error between breathing in and out fell from 10.24 to 1.85\,mm. The method won the first task and placed second overall.
+
+\subsection{MCBO}
+Wang \emph{et al.} (Hunan University and Cornell) \cite{mcbo} address MRI--US registration during surgery, where the images look different and the tissue has moved. MCBO (multilevel correlation balanced optimisation) solves the ConvexAdam steps at pooling levels 1, 2, 4 and 6 and adds the four fields with fixed weights. Level~1 is split into eight blocks to limit computation, then smoothed by a short Adam step. Fields obtained from two MRI contrasts are merged by their maximum. On ReMIND2Reg, the Learn2Reg 2024 brain task, the validation error was 2.22\,mm against 3.73\,mm before registration and 2.77\,mm for rigid ConvexAdam; without the merging it was 2.45\,mm. It placed second there and on a microscopy task (COMULIS3DCLEM), where the average gain was small.
+
+\subsection{MCPO}
+Largely the same group \cite{mcpo} proposes MCPO (multilevel correlation pyramidal optimisation), which chains levels 6, 5, 4 and 3 from coarse to fine instead of adding them. After each level it keeps only a whole-image transform fitted to the field, warps the moving image and continues. An optional Adam step adds mutual information computed on small random patches, intended for the low information content of US. Without this step the method is called \emph{MCPO-rigid}, with it \emph{MCPO-deform}. On ReMIND2Reg 2025 validation MCPO-rigid reached 1.79\,mm and MCPO-deform 2.77\,mm, the latter because of one poor case. Because that set is small and its deformations modest, the authors also tested on RESECT, where MCPO-deform was best (1.80\,mm, Table~\ref{tab:paper}). They submitted it to the test phase, which it won by a narrow margin.
+
+\begin{table}[t]
+\caption{Error on RESECT (mm): published \cite{mcpo} and ours (22 patients).}
+\label{tab:paper}
+\centering
+\begin{tabular}{lcc}
+\toprule
+Method & Published & Ours \\
+\midrule
+No registration & 5.37 & 5.37 \\
+ConvexAdam, rigid & 2.67 & 4.44 (default), 2.76 (tuned) \\
+MCBO & 3.79 & 4.15 \\
+MCPO-rigid & 2.94 & 2.33$^{\dagger}$ \\
+MCPO-deform & 1.80 & 1.94 \\
+\bottomrule
+\multicolumn{3}{l}{\footnotesize $^{\dagger}$The deform pyramid without Adam, not the published rigid settings.}
+\end{tabular}
+\end{table}
+
+\textbf{Released code against the papers.} (i) MCPO fits a \emph{rigid} transform that ignores the worst-matching points, where the paper describes an affine least-squares fit. (ii) With one MRI contrast, MCBO's script swaps two level weights; we use the published ones (4.15\,mm; the script's give 4.04\,mm). (iii) MCPO's cost volume exceeds 16\,GB of GPU memory; we compute it one candidate at a time, with identical values. (iv) The mutual-information loss never acts: its warping passes no gradient, its formula is zero for any pair, and its sampling leaves the moving image essentially in place. Removing it changes no result by more than 0.001\,mm.
+
+%--------------------------------------------------------------------
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.55\textwidth]{examples.png}
+\caption{Before and after. Brain rows: checkerboard of ultrasound and MRI; a green cross is an expert landmark in the ultrasound and an orange circle its MRI partner, both near the shown slice. Abdomen: the warped CT with organ outlines of the MRI (blue) and of the warped CT (orange). The third row is MCPO's worst pre-resection RESECT patient; the other rows were chosen by their error before registration.}
+\label{fig:examples}
+\end{figure*}
+
+\section{Data and Protocol}
+\begin{table}[t]
+\caption{Data. RESECT pre and post are split into tuning and held-out patients.}
+\label{tab:data}
+\centering
+\begin{tabular}{lccl}
+\toprule
+Set & Patients & Pairs & Score \\
+\midrule
+RESECT pre (15 + 7) & 22 & 44 & landmark error (mm) \\
+RESECT post (15 + 5) & 20 & 40 & landmark error (mm) \\
+BITE pre & 14 & 14 & landmark error (mm) \\
+BITE post & 13 & 13 & landmark error (mm) \\
+AbdomenMRCT & 8 & 8 & Dice, 4 organs \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{RESECT} \cite{resect} (low-grade glioma surgery, Norway) and \textbf{BITE} \cite{bite} (brain tumour surgery, Montreal) contain MRI and US from before and after tumour removal, with landmarks. MRI comes as T1 images; RESECT adds a second contrast, FLAIR. \textbf{AbdomenMRCT} is a Learn2Reg task \cite{hering2023} with CT, MRI and organ outlines (Table~\ref{tab:data}).
+
+Errors are averaged per patient, then over patients. Differences are tested with the Wilcoxon signed-rank test ($p<0.05$: unlikely to be chance). MCBO and MCPO use their authors' settings. ConvexAdam runs with its defaults and with a \emph{tuned} setting found earlier by random search on 15 RESECT patients, which produces a rigid field. All runs use one seed on an RTX 5060 Ti (16\,GB).
+
+%--------------------------------------------------------------------
+\section{Reproduction}
+MCPO has the best mean on all five sets (Fig.~\ref{fig:repro}), and on pre-resection RESECT it comes within 0.14\,mm of the published error (Table~\ref{tab:paper}). Three points qualify this.
+
+\textbf{The lead over tuned ConvexAdam is small.} MCPO is better on 14 of 22 RESECT patients before resection ($p=0.07$) and 10 of 13 BITE patients after it ($p=0.03$); on the other two brain sets $p>0.8$. The better mean comes largely from patients who start far off.
+
+\textbf{Brain settings do not transfer.} On abdomen the tuned setting gives Dice 0.59 against 0.78 for the defaults: abdominal organs move independently, which a rigid field cannot follow.
+
+\textbf{MCBO is weaker than published} (4.15 against 3.79\,mm). One of its levels alone (level 4, 3.81\,mm) does better than all four combined, though we picked it after seeing the results.
+
+%--------------------------------------------------------------------
+\section{Which Parts of MCPO Matter}
+\begin{table}[t]
+\caption{Expectations and outcomes of the ablation.}
+\label{tab:expect}
+\centering
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Removed or reduced & Expected & Found \\
+\midrule
+Rigid fit between levels & much worse & yes on brain, no on abdomen \\
+MIND patch 3/3 $\to$ 1/2 & worse & much worse \\
+Foreground mask & worse & slightly, mostly post \\
+Pyramid levels & gain from first two & one is nearly enough \\
+Inverse consistency & slightly worse & no clear effect \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.74\columnwidth]{ablation.pdf}
+\caption{Change of error in percent against full MCPO (abdomen: of $1-$Dice); positive is worse, * marks $p<0.05$. Full MCPO: 1.94, 2.45, 2.45, 2.97\,mm and Dice 0.81.}
+\label{fig:ablation}
+\end{figure}
+
+We removed or reduced one part at a time, writing down the expected effect first (Table~\ref{tab:expect}, Fig.~\ref{fig:ablation}).
+
+\textbf{The rigid fit matters most on brain data.} Without it the error grows from 1.94 to 6.42\,mm. On abdomen removing it does no harm.
+
+\textbf{The descriptor matters nearly as much.} With the 1/2 patches of MCPO-rigid the error doubles on pre-resection RESECT.
+
+\textbf{The pyramid matters little.} With a single level no brain set changes significantly after Adam, which recovers most of what the other levels add.
+
+\textbf{Adam needs its 20 steps} and gains nothing from 100.
+
+%--------------------------------------------------------------------
+\section{Extensions}
+\begin{table}[t]
+\caption{Extensions. Landmark error in mm, abdomen Dice; time per RESECT pair.}
+\label{tab:ext}
+\centering
+\setlength{\tabcolsep}{3.2pt}
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+& \multicolumn{2}{c}{RESECT} & \multicolumn{2}{c}{BITE} & Abd. & Time \\
+Method & pre & post & pre & post & Dice & (s) \\
+\midrule
+MCPO & \textbf{1.94} & 2.45 & 2.45 & 2.97 & 0.81 & 18 \\
+1 level, no IC & 1.98 & 2.48 & 2.46 & \textbf{2.90} & 0.82 & \textbf{7} \\
+anatomix + MIND & 2.27 & \textbf{2.43} & \textbf{2.41} & 3.48 & \textbf{0.83} & 28 \\
++ tuned ConvexAdam & 2.21 & 2.95 & 2.51 & 3.33 & 0.63 & 19 \\
+MI, weight 1 & 3.11 & 3.56 & 2.84 & 3.48 & 0.79 & 17 \\
+MI, weight 10 & 4.22 & 4.60 & 3.64 & 4.23 & 0.70 & 17 \\
+MI, weight 100 & 4.63 & 4.93 & 4.21 & 4.80 & 0.65 & 17 \\
+anatomix only & 12.3 & 13.3 & 11.2 & 16.3 & 0.67 & 23 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.56\columnwidth]{features.png}
+\caption{Features of an aligned US--MRI slice, three principal components as colour (one projection per feature type, shared by both images). MIND uses the same range of colours in both modalities; anatomix does not.}
+\label{fig:features}
+\end{figure}
+
+We then tried four changes: (1) one level without inverse consistency; (2) features from \textbf{anatomix} \cite{anatomix}, a neural network pretrained by its authors on artificially generated 3D images to work across modalities, used instead of MIND-SSC or together with it; (3) MCPO followed by our tuned ConvexAdam; (4) a corrected mutual-information loss, at weights 1, 10 and 100.
+
+\textbf{No change is more accurate} (Table~\ref{tab:ext}). The one-level version is statistically indistinguishable from MCPO and takes 7\,s per pair instead of 18, though one patient gets 3\,mm worse. We chose it after seeing ablation results on some held-out patients, so BITE is its cleaner test.
+
+\textbf{anatomix alone fails between MRI and US.} In a test where the correct answer is a known shift, it is more accurate than MIND-SSC within one modality (below 0.9 against about 2 voxels) but not across them (37 against 6 voxels): it describes the two modalities differently (Fig.~\ref{fig:features}). Combined with MIND-SSC it comes close to MCPO for most patients, with a few large failures.
+
+\textbf{Mutual information hurts,} more at higher weights.
+
+%--------------------------------------------------------------------
+\section{Conclusions and Next Steps}
+MCPO's published RESECT result largely holds, and the method also works on data from another hospital without retuning. On brain MRI--US its strength is a rigid alignment on a good hand-designed descriptor; most of the pyramid can be dropped. On abdomen the rigid step is irrelevant and Adam does the work.
+
+Since the descriptor decides much of the outcome and a general network does not transfer to ultrasound, we plan to train a small feature network on artificial MRI--US-like pairs and use it beside MIND-SSC in the one-level version. All choices will be made on the RESECT tuning patients, with BITE kept for the final test. We will then apply the same ablation to a learned registration network.
+
+\begin{thebibliography}{9}
+\bibitem{hansen2025} L.~Hansen \emph{et al.}, ``Learn2Reg 2024: New benchmark datasets driving progress on new challenges,'' \emph{MELBA}, vol.~3, 2025.
+\bibitem{siebert2022} H.~Siebert, L.~Hansen, and M.~P.~Heinrich, ``Fast 3D registration with accurate optimisation and little learning for Learn2Reg 2021,'' arXiv:2112.03053.
+\bibitem{heinrich2013} M.~P.~Heinrich \emph{et al.}, ``Towards realtime multimodal fusion for image-guided interventions using self-similarities,'' in \emph{MICCAI}, 2013.
+\bibitem{heinrich2014} M.~P.~Heinrich \emph{et al.}, ``Non-parametric discrete registration with convex optimisation,'' in \emph{WBIR}, 2014.
+\bibitem{mcbo} J.~Wang \emph{et al.}, ``Unsupervised multimodal 3D medical image registration with multilevel correlation balanced optimization,'' arXiv:2409.05040.
+\bibitem{mcpo} J.~Wang \emph{et al.}, ``Unsupervised MR-US multimodal image registration with multilevel correlation pyramidal optimization,'' arXiv:2602.06288.
+\bibitem{resect} Y.~Xiao \emph{et al.}, ``RESECT: a clinical database of pre-operative MRI and intra-operative ultrasound in low-grade glioma surgeries,'' \emph{Med. Phys.}, vol.~44, 2017.
+\bibitem{bite} L.~Mercier \emph{et al.}, ``Online database of clinical MR and ultrasound images of brain tumors,'' \emph{Med. Phys.}, vol.~39, 2012.
+\bibitem{hering2023} A.~Hering \emph{et al.}, ``Learn2Reg: comprehensive multi-task medical image registration challenge, dataset and evaluation in the era of deep learning,'' \emph{IEEE Trans. Med. Imaging}, vol.~42, 2023.
+\bibitem{anatomix} N.~Dey \emph{et al.}, ``anatomix: learning general-purpose biomedical volume representations using randomized synthesis,'' in \emph{ICLR}, 2025.
+\end{thebibliography}
+
+\end{document}

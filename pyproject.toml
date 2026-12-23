@@ -7,10 +7,13 @@ dependencies = [
     "numpy",
     "scipy",
     "nibabel",
+    "h5py",
+    "monai",
     "SimpleITK",
     "nvidia-ml-py",
     "psutil",
     "matplotlib",
+    "pandas",
     "streamlit",
 ]
 
